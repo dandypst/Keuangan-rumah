@@ -34,3 +34,9 @@ Logo bank dan e-wallet (Jago, blu, GoPay, OVO, DANA, BCA, Mandiri, dan lainnya) 
 
 ## Admin
 Hanya admin (`ADMIN_EMAIL`, bawaan `dandy.pujist@gmail.com`) yang melihat tombol pengaturan di Beranda untuk memilih bagian dan Kantong yang tampil. Email admin harus ada di `ALLOWED_EMAILS`. Pengaturan disimpan di tabel `settings`.
+
+## Foto struk dan suara
+Tombol + → **Foto struk** (kamera atau galeri) dan **Suara** mengisi formulir transaksi otomatis, lalu kamu periksa dan tekan Simpan. Butuh `ANTHROPIC_API_KEY` (buat di console.anthropic.com, bagian API Keys) di Vercel; `ANTHROPIC_MODEL` opsional. Hanya untuk akun non-Jago, karena transaksi Bank Jago sudah masuk dari email. Suara memakai pengenalan suara browser; kalau tidak jalan, ketik atau dikte lewat mikrofon keyboard.
+
+## Peringatan token Gmail
+Selama app Google berstatus *Testing*, token Gmail kedaluwarsa tiap 7 hari. App menampilkan banner untuk pemilik mailbox saat tersisa 1 hari, saat sudah 7 hari, dan saat sinkron benar-benar gagal. Tombol **Hubungkan ulang Gmail** memperbarui token. Setelah app di-Publish ke Production, isi `GMAIL_TOKEN_DAYS=0` agar peringatan berdasarkan umur dimatikan (peringatan saat sinkron gagal tetap aktif).
