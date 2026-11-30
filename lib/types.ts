@@ -11,4 +11,7 @@ export type Data = {
   timeFrac: number; daysLeft: number; start: string; end: string;
   isAdmin: boolean; home: Home; untracked: string[];
 };
+export type Prefill = { kind: "expense" | "income"; amount: number; title: string; category: string; accountId: string; date?: string };
+export type GmailStatus = { level: "ok" | "soon" | "bad"; daysLeft: number | null };
+export const INCOME_CATS = ["Gaji", "Investasi", "Lainnya"];
 export const MANUAL_CATS = ["Makan", "Transportasi", "Belanja", "Tagihan", "Gaji", "Investasi", "Lainnya"];
