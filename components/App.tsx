@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Account, Data, Pocket, Tx } from "@/lib/types";
-import { MANUAL_CATS } from "@/lib/types";
+import type { Account, Data, GmailStatus, Pocket, Prefill, Tx } from "@/lib/types";
+import { INCOME_CATS } from "@/lib/types";
 import AccountForm from "@/components/AccountForm";
 import PocketForm from "@/components/PocketForm";
 import HomeSettings from "@/components/HomeSettings";
+import Voice from "@/components/Voice";
 
 const R = (n: number) => (n < 0 ? "-" : "") + "Rp" + Math.round(Math.abs(n)).toLocaleString("id-ID");
 const PAL = ["#f97316", "#3b82f6", "#a855f7", "#eab308", "#10b981", "#06b6d4", "#ec4899", "#84cc16"];
@@ -74,16 +75,20 @@ function Rows({ rows, name }: { rows: Tx[]; name: (id: string) => string }) {
   );
 }
 
-function Form({ accs, onClose, onSaved }: { accs: { id: string; name: string }[]; onClose: () => void; onSaved: () => void }) {
-  const [kind, setKind] = useState<"expense" | "income">("expense");
-  const [acc, setAcc] = useState(accs[0]?.id ?? "");
-  const [cat, setCat] = useState(MANUAL_CATS[0]);
-  const [amt, setAmt] = useState("");
-  const [title, setTitle] = useState("");
+function Form({ accs, expCats, init, onClose, onSaved }: { accs: { id: string; name: string; sub?: string }[]; expCats: string[]; init?: Prefill; onClose: () => void; onSaved: () => void }) {
+  const todayStr = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" });
+  const [kind, setKind] = useState<"expense" | "income">(init?.kind ?? "expense");
+  const [acc, setAcc] = useState(init?.accountId || accs[0]?.id || "");
+  const [cat, setCat] = useState(init?.category || (init?.kind === "income" ? INCOME_CATS[0] : expCats[0] ?? "Lainnya"));
+  const cats = kind === "income" ? INCOME_CATS : expCats;
+  const pick = (k: "expense" | "income") => { setKind(k); setCat(k === "income" ? INCOME_CATS[0] : expCats[0] ?? "Lainnya"); };
+  const [amt, setAmt] = useState(init?.amount ? String(init.amount) : "");
+  const [title, setTitle] = useState(init?.title ?? "");
+  const [date, setDate] = useState(init?.date || todayStr);
   const [err, setErr] = useState("");
   async function save() {
     if (!(+amt > 0)) return setErr("Isi nominal dulu");
-    const r = await fetch("/api/tx", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountId: acc, category: cat, kind, amount: +amt, title }) });
+    const r = await fetch("/api/tx", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ accountId: acc, category: cat, kind, amount: +amt, title, date }) });
     if (!r.ok) return setErr("Gagal menyimpan. Coba lagi.");
     onSaved();
   }
@@ -99,32 +104,48 @@ function Form({ accs, onClose, onSaved }: { accs: { id: string; name: string }[]
     <>
       <h3 style={{ marginTop: 0 }}>Catat transaksi</h3>
       <div className="seg">
-        <button className={kind === "expense" ? "on" : ""} onClick={() => setKind("expense")}>Pengeluaran</button>
-        <button className={kind === "income" ? "on" : ""} onClick={() => setKind("income")}>Pemasukan</button>
+        <button className={kind === "expense" ? "on" : ""} onClick={() => pick("expense")}>Pengeluaran</button>
+        <button className={kind === "income" ? "on" : ""} onClick={() => pick("income")}>Pemasukan</button>
       </div>
       <label htmlFor="fa">Akun</label>
-      <select id="fa" value={acc} onChange={(e) => setAcc(e.target.value)}>{accs.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+      <select id="fa" value={acc} onChange={(e) => setAcc(e.target.value)}>{accs.map((a) => <option key={a.id} value={a.id}>{a.sub ? `${a.name} · ${a.sub}` : a.name}</option>)}</select>
       <label htmlFor="fk">Kategori</label>
-      <select id="fk" value={cat} onChange={(e) => setCat(e.target.value)}>{MANUAL_CATS.map((c) => <option key={c}>{c}</option>)}</select>
+      <select id="fk" value={cat} onChange={(e) => setCat(e.target.value)}>{cats.map((c) => <option key={c}>{c}</option>)}</select>
       <label htmlFor="fv">Nominal (Rp)</label>
       <input id="fv" type="number" inputMode="numeric" placeholder="250000" value={amt} onChange={(e) => { setAmt(e.target.value); setErr(""); }} />
       <div className="chips">{[10, 20, 50, 100].map((n) => <button key={n} onClick={() => setAmt(String((+amt || 0) + n * 1000))}>+{n}rb</button>)}</div>
       {err && <p className="dn" style={{ margin: "6px 0 0", fontSize: 12 }}>{err}</p>}
       <label htmlFor="ft">Judul</label>
       <input id="ft" placeholder="Makan siang, bensin, kopi" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <label htmlFor="fd">Tanggal</label>
+      <input id="fd" type="date" max={todayStr} value={date} onChange={(e) => setDate(e.target.value)} />
       <div className="two"><button className="btn" onClick={onClose}>Batal</button><button className="btn pr" onClick={save}>Simpan</button></div>
     </>
   );
 }
 
-export default function App({ data }: { data: Data }) {
+// Mengecilkan foto struk sebelum dikirim (batas ukuran permintaan di Vercel).
+async function shrink(file: File, max = 1600): Promise<string> {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k);
+  c.height = Math.round(bmp.height * k);
+  c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.8).split(",")[1];
+}
+
+export default function App({ data, gmail, reconnect }: { data: Data; gmail: GmailStatus | null; reconnect: () => Promise<void> }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("home");
   const [hide, setHide] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [ym, setYm] = useState<[number, number]>(() => { const [y, m] = data.end.split("-").map(Number); return [y, m]; });
   const [sel, setSel] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<"menu" | "form" | "acc" | "pk" | "home" | null>(null);
+  const [sheet, setSheet] = useState<"menu" | "form" | "acc" | "pk" | "home" | "scan" | "voice" | null>(null);
+  const [prefill, setPrefill] = useState<Prefill | undefined>();
+  const [scanMsg, setScanMsg] = useState("");
+  const [scanBusy, setScanBusy] = useState(false);
   const [editing, setEditing] = useState<Account | null>(null);
   const [editingPk, setEditingPk] = useState<Pocket | null>(null);
   const [pkName, setPkName] = useState("");
@@ -149,8 +170,43 @@ export default function App({ data }: { data: Data }) {
     return { ...a, value: a.qty * (q?.p ?? a.price) || a.value, change: q?.c ?? a.change };
   });
   const total = accs.reduce((s, a) => s + a.value, 0);
+  const manualAccs = accs.filter((a) => !a.market && a.id !== "jago");
+
+  async function runScan(body: { image?: string; text?: string }) {
+    setSheet("scan");
+    if (!manualAccs.length) {
+      setScanBusy(false);
+      setScanMsg("Tambahkan dulu akun tunai atau e-wallet lewat + Tambah akun di tab Dompet. Transaksi Bank Jago masuk otomatis dari email, jadi tidak dicatat manual.");
+      return;
+    }
+    setScanBusy(true);
+    setScanMsg(body.image ? "Membaca struk…" : "Memahami ucapanmu…");
+    try {
+      const r = await fetch("/api/scan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, accounts: manualAccs.map((a) => ({ id: a.id, name: a.sub ? `${a.name} · ${a.sub}` : a.name })), expenseCats: expCats, incomeCats: INCOME_CATS }) });
+      if (r.status === 503) { setScanBusy(false); setScanMsg("Fitur ini butuh ANTHROPIC_API_KEY di Vercel (lihat README)."); return; }
+      if (!r.ok) throw new Error();
+      const j: Prefill = await r.json();
+      setPrefill(j);
+      setScanBusy(false);
+      setSheet("form");
+      if (!(j.amount > 0)) say("Nominal tidak terbaca, isi manual ya");
+    } catch {
+      setScanBusy(false);
+      setScanMsg("Gagal membaca. Coba lagi dengan foto yang lebih jelas, atau catat manual.");
+    }
+  }
+  async function onPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    setSheet("scan");
+    setScanBusy(true);
+    setScanMsg("Menyiapkan foto…");
+    try { await runScan({ image: await shrink(f) }); } catch { setScanBusy(false); setScanMsg("Foto tidak bisa dibuka. Coba foto lain."); }
+  }
   const M = (n: number) => (hide ? "Rp ••••••" : R(n));
-  const name = (id: string) => accs.find((a) => a.id === id)?.name ?? "Akun";
+  const name = (id: string) => { const a = accs.find((x) => x.id === id); return a ? (a.sub ? `${a.name} · ${a.sub}` : a.name) : "Akun"; };
+  const expCats = data.pockets.length ? data.pockets.map((k) => k.name) : ["Lainnya"];
   const cyc = data.txs.filter((t) => t.date >= data.start && t.date <= data.end);
   const inc = cyc.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0);
   const exp = -cyc.filter((t) => t.amount < 0).reduce((s, t) => s + t.amount, 0);
@@ -206,6 +262,18 @@ export default function App({ data }: { data: Data }) {
   return (
     <>
       <div id="app">
+        {gmail && gmail.level !== "ok" && (
+          <div className="gm" role="alert">
+            <p>
+              {gmail.level === "bad"
+                ? "Sinkron Gmail terputus, jadi transaksi Jago baru tidak masuk. Hubungkan ulang untuk memperbaikinya."
+                : gmail.daysLeft
+                  ? `Token Gmail kedaluwarsa sekitar ${gmail.daysLeft} hari lagi. Hubungkan ulang supaya transaksi Jago tetap masuk.`
+                  : "Token Gmail sudah 7 hari dan bisa kedaluwarsa kapan saja. Hubungkan ulang sekarang."}
+            </p>
+            <form action={reconnect}><button className="btn pr" style={{ width: "100%" }}>Hubungkan ulang Gmail</button></form>
+          </div>
+        )}
         {tab === "home" && (
           <>
             <div className="top">
@@ -383,14 +451,22 @@ export default function App({ data }: { data: Data }) {
               <>
                 <h3 style={{ marginTop: 0 }}>Catat transaksi</h3>
                 <div className="fm">
-                  <button onClick={() => setSheet("form")}><Ic d={P.pen} /><span>Catat manual</span></button>
-                  <button onClick={() => say("Foto struk menyusul")}><Ic d={P.cam} /><span>Foto struk</span></button>
-                  <button onClick={() => say("Catat lewat suara menyusul")}><Ic d={P.mic} /><span>Suara</span></button>
+                  <button onClick={() => { setPrefill(undefined); setSheet("form"); }}><Ic d={P.pen} /><span>Catat manual</span></button>
+                  <label><Ic d={P.cam} /><span>Foto struk</span><input type="file" accept="image/*" hidden onChange={onPhoto} /></label>
+                  <button onClick={() => setSheet("voice")}><Ic d={P.mic} /><span>Suara</span></button>
                   <button onClick={() => openAcc(null)}><Ic d={P.wal} /><span>Tambah akun atau aset</span></button>
                 </div>
               </>
             )}
-            {sheet === "form" && <Form accs={accs.filter((a) => !a.market && a.id !== "jago")} onClose={() => setSheet(null)} onSaved={() => done("Transaksi disimpan")} />}
+            {sheet === "form" && <Form key={JSON.stringify(prefill ?? {})} init={prefill} accs={manualAccs} expCats={expCats} onClose={() => setSheet(null)} onSaved={() => done("Transaksi disimpan")} />}
+            {sheet === "scan" && (
+              <>
+                <h3 style={{ marginTop: 0 }}>Memproses</h3>
+                <p className="mute">{scanMsg}</p>
+                {!scanBusy && <button className="btn" style={{ width: "100%" }} onClick={() => setSheet(null)}>Tutup</button>}
+              </>
+            )}
+            {sheet === "voice" && <Voice onSubmit={(t) => runScan({ text: t })} onClose={() => setSheet(null)} />}
             {sheet === "acc" && <AccountForm acc={editing} onClose={() => setSheet(null)} onSaved={done} />}
             {sheet === "pk" && <PocketForm pocket={editingPk} presetName={pkName} onClose={() => setSheet(null)} onSaved={done} />}
             {sheet === "home" && data.isAdmin && <HomeSettings home={data.home} pockets={data.pockets} onClose={() => setSheet(null)} onSaved={done} />}
