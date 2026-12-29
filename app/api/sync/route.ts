@@ -9,3 +9,9 @@ export async function GET(req: Request) {
   if (!cron && !(await auth())) return new Response("unauthorized", { status: 401 });
   return Response.json(await syncOwner());
 }
+
+// Rescan manual: proses ulang semua email Jago (upsert), hanya untuk user yang sudah login.
+export async function POST() {
+  if (!(await auth())) return new Response("unauthorized", { status: 401 });
+  return Response.json(await syncOwner(true));
+}
