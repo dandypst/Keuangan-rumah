@@ -6,7 +6,7 @@ const G = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
 const text = (p: any): string =>
   p.body?.data ? Buffer.from(p.body.data, "base64url").toString("utf8") : (p.parts ?? []).map(text).join(" ");
 
-export async function syncOwner() {
+export async function syncOwner(rescan = false) {
   const { data } = await db.from("google_tokens").select("refresh_token_enc").eq("email", process.env.OWNER_EMAIL!).single();
   if (!data) return { synced: 0, note: "OWNER_EMAIL belum login" };
 
@@ -31,7 +31,7 @@ export async function syncOwner() {
   const known = new Set((seen ?? []).map((s) => s.gmail_id));
 
   const rows = await Promise.all(
-    ids.filter((i) => !known.has(i)).map(async (id) => {
+    ids.filter((i) => rescan || !known.has(i)).map(async (id) => {
       const m = await fetch(`${G}/${id}?format=full`, { headers: h }).then((r) => r.json());
       const body = text(m.payload).replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ");
       const t = parseJago(body);
@@ -48,6 +48,6 @@ export async function syncOwner() {
       };
     }),
   );
-  if (rows.length) await db.from("transactions").insert(rows);
-  return { synced: rows.length };
+  if (rows.length) await db.from("transactions").upsert(rows, { onConflict: "gmail_id" });
+  return { synced: rows.length, rescanned: rescan ? rows.length : 0 };
 }
