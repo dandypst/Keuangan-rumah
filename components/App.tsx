@@ -475,7 +475,7 @@ export default function App({ data, gmail, reconnect, userEmail, logout }: { dat
                 <h3 style={{ marginTop: 0 }}>Akun</h3>
                 <p className="mute">Masuk sebagai {userEmail}</p>
                 <form action={reconnect}><button className="btn pr" style={{ width: "100%" }}>Hubungkan ulang Google / Gmail</button></form>
-                <button className="btn" style={{ width: "100%", marginTop: 8 }} onClick={async () => { say("Memindai ulang email Jago…"); try { const r = await fetch("/api/sync", { method: "POST" }); if (!r.ok) throw new Error(); const j = await r.json().catch(() => ({})); setSheet(null); router.refresh(); say("Rescan selesai, " + (j.synced ?? j.rescanned ?? 0) + " email diproses"); } catch { say("Rescan gagal, coba lagi"); } }}>Rescan email Jago</button>
+                <button className="btn" style={{ width: "100%", marginTop: 8 }} onClick={async () => { say("Memindai ulang email Jago…"); try { const r = await fetch("/api/sync", { method: "POST" }); const j = await r.json().catch(() => ({})); if (r.ok && !j.note) { setSheet(null); say("Rescan selesai, " + (j.synced ?? j.rescanned ?? 0) + " email diproses"); setTimeout(() => window.location.reload(), 800); } else say(j.note || "Rescan gagal, coba lagi"); } catch { say("Rescan gagal, coba lagi"); } }}>Rescan email Jago</button>
                 <button className="btn" style={{ width: "100%", marginTop: 8 }} onClick={theme}>Ganti tema</button>
                 <form action={logout}><button className="btn" style={{ width: "100%", marginTop: 8 }}>Keluar</button></form>
               </>
