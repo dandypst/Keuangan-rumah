@@ -135,14 +135,14 @@ async function shrink(file: File, max = 1600): Promise<string> {
   return c.toDataURL("image/jpeg", 0.8).split(",")[1];
 }
 
-export default function App({ data, gmail, reconnect }: { data: Data; gmail: GmailStatus | null; reconnect: () => Promise<void> }) {
+export default function App({ data, gmail, reconnect, userEmail, logout }: { data: Data; gmail: GmailStatus | null; reconnect: () => Promise<void>; userEmail: string; logout: () => Promise<void> }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("home");
   const [hide, setHide] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [ym, setYm] = useState<[number, number]>(() => { const [y, m] = data.end.split("-").map(Number); return [y, m]; });
   const [sel, setSel] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<"menu" | "form" | "acc" | "pk" | "home" | "scan" | "voice" | null>(null);
+  const [sheet, setSheet] = useState<"menu" | "form" | "acc" | "pk" | "home" | "scan" | "voice" | "login" | null>(null);
   const [prefill, setPrefill] = useState<Prefill | undefined>();
   const [scanMsg, setScanMsg] = useState("");
   const [scanBusy, setScanBusy] = useState(false);
@@ -277,7 +277,7 @@ export default function App({ data, gmail, reconnect }: { data: Data; gmail: Gma
         {tab === "home" && (
           <>
             <div className="top">
-              <button className="ib" onClick={theme} aria-label="Ganti tema"><Ic d={P.user} /></button>
+              <button className="ib" onClick={() => setSheet("login")} aria-label="Menu login"><Ic d={P.user} /></button>
               <span className="pill">{period}</span>
               {data.isAdmin
                 ? <button className="ib" onClick={() => setSheet("home")} aria-label="Atur Beranda"><Ic d={P.set} /></button>
@@ -470,6 +470,15 @@ export default function App({ data, gmail, reconnect }: { data: Data; gmail: Gma
             {sheet === "acc" && <AccountForm acc={editing} onClose={() => setSheet(null)} onSaved={done} />}
             {sheet === "pk" && <PocketForm pocket={editingPk} presetName={pkName} onClose={() => setSheet(null)} onSaved={done} />}
             {sheet === "home" && data.isAdmin && <HomeSettings home={data.home} pockets={data.pockets} onClose={() => setSheet(null)} onSaved={done} />}
+            {sheet === "login" && (
+              <>
+                <h3 style={{ marginTop: 0 }}>Akun</h3>
+                <p className="mute">Masuk sebagai {userEmail}</p>
+                <form action={reconnect}><button className="btn pr" style={{ width: "100%" }}>Hubungkan ulang Google / Gmail</button></form>
+                <button className="btn" style={{ width: "100%", marginTop: 8 }} onClick={theme}>Ganti tema</button>
+                <form action={logout}><button className="btn" style={{ width: "100%", marginTop: 8 }}>Keluar</button></form>
+              </>
+            )}
           </div>
         </div>
       )}
