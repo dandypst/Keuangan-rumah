@@ -1,5 +1,6 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
+import GitHub from "next-auth/providers/github";
 import { db } from "@/lib/db";
 import { enc } from "@/lib/crypto";
 
@@ -17,6 +18,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         },
       },
     }),
+    // Login GitHub hanya untuk masuk aplikasi; sinkron Gmail tetap lewat Google.
+    ...(process.env.AUTH_GITHUB_ID && process.env.AUTH_GITHUB_SECRET ? [GitHub] : []),
   ],
   callbacks: {
     signIn: ({ profile }) => allowed.includes((profile?.email ?? "").toLowerCase()),
