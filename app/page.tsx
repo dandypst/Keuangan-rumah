@@ -1,4 +1,4 @@
-import { auth, signIn } from "@/auth";
+import { auth, signIn, signOut } from "@/auth";
 import { db } from "@/lib/db";
 import { loadData } from "@/lib/data";
 import type { GmailStatus } from "@/lib/types";
@@ -17,6 +17,9 @@ export default async function Home() {
         <p className="mute">Masuk dengan akun Google yang terdaftar.</p>
         <form action={async () => { "use server"; await signIn("google"); }}>
           <button className="btn pr">Masuk dengan Google</button>
+        </form>
+        <form action={async () => { "use server"; await signIn("github"); }}>
+          <button className="btn" style={{ width: "100%", marginTop: 8 }}>Masuk dengan GitHub</button>
         </form>
       </div>
     );
@@ -42,6 +45,8 @@ export default async function Home() {
       data={await loadData(session.user?.email)}
       gmail={gmail}
       reconnect={async () => { "use server"; await signIn("google"); }}
+      userEmail={session.user?.email ?? ""}
+      logout={async () => { "use server"; await signOut(); }}
     />
   );
 }
