@@ -46,10 +46,11 @@ export async function loadData(email?: string | null): Promise<Data> {
   const quotes = await getQuotes(rows.filter((r) => r.source).map((r) => ({ key: `${r.source}:${r.symbol}`, source: r.source, symbol: r.symbol })));
   const timeFrac = daysLeft / total;
 
+  const normPocket = (s: unknown) => String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
   const pockets = (p.data ?? []).map((k) => {
-    const mine = all.filter((x) => String(x.pocket ?? "").toLowerCase() === String(k.name).toLowerCase());
+    const mine = all.filter((x) => normPocket(x.pocket) === normPocket(k.name));
     const sum = (kind: string, from: Date) =>
-      mine.filter((x) => x.kind === kind && new Date(x.occurred_at) > from).reduce((s, x) => s + Number(x.amount), 0);
+      mine.filter((x) => x.kind === kind && new Date(x.occurred_at) >= from).reduce((s, x) => s + Number(x.amount), 0);
     const bal = Number(k.opening_balance) + sum("topup", new Date(k.opening_at)) - sum("expense", new Date(k.opening_at));
     const spent = sum("expense", new Date(start.getTime() - 1));
     const frac = bal + spent > 0 ? Math.max(0, bal) / (bal + spent) : 1;
@@ -57,8 +58,8 @@ export async function loadData(email?: string | null): Promise<Data> {
   });
 
   // Kantong yang muncul di email Jago tapi belum terdaftar di tabel pockets.
-  const known = new Set((p.data ?? []).map((k) => String(k.name).toLowerCase()));
-  const untracked = [...new Set(all.filter((x) => x.pocket && !known.has(String(x.pocket).toLowerCase())).map((x) => x.pocket as string))];
+  const known = new Set((p.data ?? []).map((k) => normPocket(k.name)));
+  const untracked = [...new Set(all.filter((x) => x.pocket && !known.has(normPocket(x.pocket))).map((x) => x.pocket as string))];
 
   const jago = pockets.reduce((s, k) => s + k.bal, 0);
   const resolved = await Promise.all(
