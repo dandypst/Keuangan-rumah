@@ -48,6 +48,9 @@ export async function syncOwner(rescan = false) {
       };
     }),
   );
-  if (rows.length) await db.from("transactions").upsert(rows, { onConflict: "gmail_id" });
+  if (rows.length) {
+    const { error } = await db.from("transactions").upsert(rows, { onConflict: "gmail_id" });
+    if (error) return { synced: 0, rescanned: 0, note: "gagal simpan transaksi: " + error.message };
+  }
   return { synced: rows.length, rescanned: rescan ? rows.length : 0 };
 }
